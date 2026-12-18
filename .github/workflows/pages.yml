@@ -1,0 +1,57 @@
+# Публикует приложение Forma (vershininfit/forma-app, ветка main) на appforma.pro через GitHub Pages.
+# Раз в 30 минут проверяет, есть ли новая версия; публикует только если она изменилась.
+# Вручную: вкладка Actions -> «Публикация appforma.pro» -> Run workflow.
+name: Публикация appforma.pro
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Последняя версия forma-app
+        id: src
+        run: echo "sha=$(git ls-remote https://github.com/vershininfit/forma-app.git refs/heads/main | cut -f1)" >> "$GITHUB_OUTPUT"
+      - name: Уже опубликована?
+        id: seen
+        uses: actions/cache@v4
+        with:
+          path: .deployed
+          key: deployed-${{ steps.src.outputs.sha }}
+      - name: Забрать forma-app
+        if: steps.seen.outputs.cache-hit != 'true' || github.event_name != 'schedule'
+        uses: actions/checkout@v4
+        with:
+          repository: vershininfit/forma-app
+          ref: ${{ steps.src.outputs.sha }}
+          path: site
+      - name: Подготовить сайт
+        if: steps.seen.outputs.cache-hit != 'true' || github.event_name != 'schedule'
+        run: |
+          rm -rf site/.git site/.github site/server site/deploy site/tools
+          echo "appforma.pro" > site/CNAME
+          touch site/.nojekyll
+          grep -q 'const V=' site/sw.js && grep -q 'FORMA_PROGRAMS' site/index.html
+          mkdir -p .deployed && echo "${{ steps.src.outputs.sha }}" > .deployed/sha
+      - uses: actions/configure-pages@v5
+        if: steps.seen.outputs.cache-hit != 'true' || github.event_name != 'schedule'
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.seen.outputs.cache-hit != 'true' || github.event_name != 'schedule'
+        with:
+          path: site
+      - id: deployment
+        if: steps.seen.outputs.cache-hit != 'true' || github.event_name != 'schedule'
+        uses: actions/deploy-pages@v4
