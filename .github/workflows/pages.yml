@@ -1,6 +1,7 @@
 # Публикует приложение Forma (vershininfit/forma-app, ветка main) на appforma.pro через GitHub Pages.
 # Раз в 30 минут проверяет, есть ли новая версия; публикует только если она изменилась.
 # Вручную: вкладка Actions -> «Публикация appforma.pro» -> Run workflow.
+# Расписание GitHub может запаздывать: если сайт не обновился, запустите вручную.
 name: Публикация appforma.pro
 on:
   schedule:
@@ -48,7 +49,7 @@ jobs:
           mkdir -p .deployed && echo "${{ steps.src.outputs.sha }}" > .deployed/sha
       - uses: actions/configure-pages@v5
         if: steps.seen.outputs.cache-hit != 'true' || github.event_name != 'schedule'
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v4
         if: steps.seen.outputs.cache-hit != 'true' || github.event_name != 'schedule'
         with:
           path: site
